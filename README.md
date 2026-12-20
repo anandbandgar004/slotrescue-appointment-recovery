@@ -6,6 +6,18 @@ When a patient cancels a confirmed appointment, SlotRescue's recovery engine ato
 
 ---
 
+## Live Demonstration
+
+- **Frontend (Vercel):** https://slotrescue-navy.vercel.app
+- **Backend Health Check (Render):** https://slotrescue-api-rzfw.onrender.com/api/v1/health
+- **Demo Accounts (Seeded):**
+  - **Admin:** `admin@slotrescue.demo` / `AdminPass123!`
+  - **Patient (with active recovery offer):** `maya.patel@slotrescue.demo` / `PatientPass123!`
+  - **Patient:** `arjun.rao@slotrescue.demo` / `PatientPass123!`
+  *(Or click **Fill Patient Demo** / **Fill Admin Demo** on the Login page.)*
+
+---
+
 ## Key Features
 
 ### Patient Portal (`PATIENT`)
@@ -40,6 +52,22 @@ When a patient cancels a confirmed appointment, SlotRescue's recovery engine ato
 - **Testing:** Vitest, Supertest, `mongodb-memory-server` (`MongoMemoryReplSet`)
 
 ---
+
+## Application Architecture
+
+```text
+React 18 + Vite + Tailwind SPA (Vercel)
+        │  HTTPS / JSON + JWT Bearer Token
+        ▼
+Express.js REST API (Render)
+  ├── Routes & Zod Validators (/api/v1/*)
+  ├── Auth & RBAC Middleware (JWT + PATIENT/ADMIN)
+  ├── Services (ACID Transactions & Recovery Engine)
+  └── node-cron Lifecycle Job (30s offer/slot/waitlist sweep)
+        │  Mongoose 8 ODM
+        ▼
+MongoDB Atlas (Replica Set + Partial Unique Indexes)
+```
 
 ## Project Structure
 
@@ -137,6 +165,28 @@ npm run test:server
    - Build command: `npm run build` (`dist/`)
    - Set `VITE_API_BASE_URL=https://<your-backend-domain>/api/v1`
    - `client/vercel.json` handles SPA route rewrites.
+
+---
+
+## AI Development Experience (Code0)
+
+The **Code0 VS Code extension** (`frigga.code0`) was used at every stage boundary to independently inspect the codebase, verify consistency, and catch edge cases before advancing. Every suggestion was independently verified—accepted where valid and rejected where stale or unnecessary.
+
+### 5 Specific Code0 Tasks
+1. **Stage 0 — Cross-Document Specification Audit:** Code0 cross-checked all 6 planning docs and caught slot-status enum mismatches (`CANCELLED_UNRECOVERABLE` vs `EXPIRED`), missing `CLINIC_TIMEZONE` configuration, and undefined recovery-rate denominators. All 6 docs were aligned before coding began.
+2. **Stage 1 — Dependency & Initialization Inspection:** Code0 flagged an accidental `"slotrescue": "file:.."` self-dependency in `server/package.json` and `client/package.json`. Verified by inspecting both files, removed the self-dependency, and regenerated clean lockfiles.
+3. **Stage 4 & 5 — Recovery Engine Concurrency Review:** Code0 audited `recoveryService.js` and spotted that throwing `409` on a candidate waitlist lock miss inside `offerNextCandidate` could abort an enclosing `declineOffer` transaction. Refactored `offerNextCandidate` to lock inside the candidate loop and skip contended entries, and added tests for concurrent `declineOffer`, past-slot `acceptOffer`, and `runLifecycleSweep` waitlist expiration.
+4. **Stage 6 — Frontend Integration & Countdown Safety:** Code0 reviewed React hooks/components and flagged that `useCountdown.js` could render `NaN:NaN` on malformed timestamps. Added `Number.isNaN` guards returning `--:--`; intentionally rejected adding global `403/409` interceptor resets so pages display contextual API error messages.
+5. **Stage 8 — Repository-Wide Security & Quality Review:** Code0 identified `Intl.DateTimeFormat` crashing on invalid `CLINIC_TIMEZONE` values and recommended broader rate limiting. Added `resolveSafeTimeZone` UTC fallback in `timeUtils.js` and `apiLimiter` across `/api/v1/*`, and verified both with new unit/integration tests.
+
+Full details are recorded in [docs/CODE0_USAGE.md](docs/CODE0_USAGE.md).
+
+---
+
+## Screenshots & Demo Video
+
+- **Screenshots:** *(Add captured screenshots to `docs/screenshots/` and link them here before final submission)*
+- **Demo Video:** *(Add Loom / YouTube / Google Drive walkthrough link here)*
 
 ---
 
