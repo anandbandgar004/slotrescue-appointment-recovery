@@ -9,6 +9,7 @@ import authRoutes from './routes/authRoutes.js';
 import serviceRoutes from './routes/serviceRoutes.js';
 import slotRoutes from './routes/slotRoutes.js';
 import appointmentRoutes from './routes/appointmentRoutes.js';
+import waitlistRoutes from './routes/waitlistRoutes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -28,6 +29,7 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/services', serviceRoutes);
 app.use('/api/v1/slots', slotRoutes);
 app.use('/api/v1/appointments', appointmentRoutes);
+app.use('/api/v1/waitlist', waitlistRoutes);
 
 // 404 & centralized error handler
 app.use(notFoundHandler);
