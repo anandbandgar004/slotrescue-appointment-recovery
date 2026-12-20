@@ -118,7 +118,14 @@ export const offerNextCandidate = async (
     );
     if (conflict) continue;
 
-    selectedEntry = entry;
+    const locked = await WaitlistEntry.findOneAndUpdate(
+      { _id: entry._id, status: 'ACTIVE' },
+      { $set: { status: 'OFFERED' } },
+      { new: true, session }
+    );
+    if (!locked) continue;
+
+    selectedEntry = locked;
     break;
   }
 
@@ -140,15 +147,7 @@ export const offerNextCandidate = async (
     return null;
   }
 
-  const lockedEntry = await WaitlistEntry.findOneAndUpdate(
-    { _id: selectedEntry._id, status: 'ACTIVE' },
-    { $set: { status: 'OFFERED' } },
-    { new: true, session }
-  );
-
-  if (!lockedEntry) {
-    throw new AppError('Candidate waitlist entry state changed concurrently.', 409);
-  }
+  const lockedEntry = selectedEntry;
 
   const ttlMs = env.RECOVERY_OFFER_TTL_MINUTES * 60 * 1000;
   const expiresAt = new Date(

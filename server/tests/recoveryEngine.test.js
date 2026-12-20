@@ -533,4 +533,151 @@ describe('Stage 5: Core SlotRescue Recovery Engine', () => {
     const offerCount = await RecoveryOffer.countDocuments({ slotId: slot._id });
     expect(offerCount).toBe(0);
   });
+
+  it('handles concurrent declineOffer safely and rejects acceptOffer if slot is already past', async () => {
+    const admin = await registerUser('admin@clinic.com', 'Admin', 'ADMIN');
+    const holder = await registerUser('holder@clinic.com', 'Holder', 'PATIENT');
+    const p1 = await registerUser('p1@clinic.com', 'P1', 'PATIENT');
+
+    const svc = await Service.create({
+      name: 'Neurology',
+      category: 'Specialist',
+      description: 'Neuro consult',
+      durationMinutes: 30,
+    });
+    const date = getFutureDateStr(5);
+    const slotRes = await request(app)
+      .post('/api/v1/slots/generate')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ serviceId: svc._id.toString(), date, startTime: '09:00', endTime: '09:30' });
+    const slotId = slotRes.body.data.created[0]._id;
+
+    const appt = await request(app)
+      .post('/api/v1/appointments')
+      .set('Authorization', `Bearer ${holder.token}`)
+      .send({ slotId });
+
+    await request(app)
+      .post('/api/v1/waitlist')
+      .set('Authorization', `Bearer ${p1.token}`)
+      .send({
+        serviceId: svc._id.toString(),
+        preferredDates: [date],
+        preferredTimeStart: '08:00',
+        preferredTimeEnd: '12:00',
+      });
+
+    await request(app)
+      .post(`/api/v1/appointments/${appt.body.data.appointment._id}/cancel`)
+      .set('Authorization', `Bearer ${holder.token}`)
+      .send({});
+
+    const offer = await RecoveryOffer.findOne({ patientId: p1.userId, status: 'PENDING' });
+
+    // Concurrent decline -> 1 succeeds (200), 1 fails (409)
+    const [d1, d2] = await Promise.all([
+      request(app)
+        .post(`/api/v1/offers/${offer._id}/decline`)
+        .set('Authorization', `Bearer ${p1.token}`),
+      request(app)
+        .post(`/api/v1/offers/${offer._id}/decline`)
+        .set('Authorization', `Bearer ${p1.token}`),
+    ]);
+    expect([d1.status, d2.status].sort()).toEqual([200, 409]);
+
+    // Offer for a slot whose startTime has passed returns 409
+    const pastSlot = await AppointmentSlot.create({
+      serviceId: svc._id,
+      date: '2020-01-01',
+      startTime: new Date('2020-01-01T10:00:00Z'),
+      endTime: new Date('2020-01-01T10:30:00Z'),
+      startTimeHHmm: '10:00',
+      endTimeHHmm: '10:30',
+      status: 'RECOVERING',
+      createdBy: admin.userId,
+    });
+    const wl = await WaitlistEntry.create({
+      patientId: p1.userId,
+      serviceId: svc._id,
+      preferredDates: ['2020-01-01'],
+      preferredTimeStart: '09:00',
+      preferredTimeEnd: '12:00',
+      status: 'OFFERED',
+    });
+    const pastSlotOffer = await RecoveryOffer.create({
+      slotId: pastSlot._id,
+      serviceId: svc._id,
+      patientId: p1.userId,
+      waitlistEntryId: wl._id,
+      cancelledAppointmentId: appt.body.data.appointment._id,
+      status: 'PENDING',
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    });
+
+    const pastSlotAccept = await request(app)
+      .post(`/api/v1/offers/${pastSlotOffer._id}/accept`)
+      .set('Authorization', `Bearer ${p1.token}`);
+    expect(pastSlotAccept.status).toBe(409);
+  });
+
+  it('expires past ACTIVE waitlist entries, past slots, and completes past appointments in runLifecycleSweep', async () => {
+    const admin = await registerUser('admin@clinic.com', 'Admin', 'ADMIN');
+    const p1 = await registerUser('p1@clinic.com', 'P1', 'PATIENT');
+
+    const svc = await Service.create({
+      name: 'General',
+      category: 'Primary',
+      description: 'General check',
+      durationMinutes: 30,
+    });
+
+    const pastSlot = await AppointmentSlot.create({
+      serviceId: svc._id,
+      date: '2020-01-01',
+      startTime: new Date('2020-01-01T09:00:00Z'),
+      endTime: new Date('2020-01-01T09:30:00Z'),
+      startTimeHHmm: '09:00',
+      endTimeHHmm: '09:30',
+      status: 'AVAILABLE',
+      createdBy: admin.userId,
+    });
+
+    const endedBookedSlot = await AppointmentSlot.create({
+      serviceId: svc._id,
+      date: '2020-01-01',
+      startTime: new Date('2020-01-01T10:00:00Z'),
+      endTime: new Date('2020-01-01T10:30:00Z'),
+      startTimeHHmm: '10:00',
+      endTimeHHmm: '10:30',
+      status: 'BOOKED',
+      createdBy: admin.userId,
+    });
+
+    const pastAppt = await Appointment.create({
+      slotId: endedBookedSlot._id,
+      serviceId: svc._id,
+      patientId: p1.userId,
+      status: 'CONFIRMED',
+    });
+
+    const pastWl = await WaitlistEntry.create({
+      patientId: p1.userId,
+      serviceId: svc._id,
+      preferredDates: ['2020-01-01'],
+      preferredTimeStart: '08:00',
+      preferredTimeEnd: '12:00',
+      status: 'ACTIVE',
+    });
+
+    await runLifecycleSweep();
+
+    const slotAfter = await AppointmentSlot.findById(pastSlot._id);
+    const apptAfter = await Appointment.findById(pastAppt._id);
+    const wlAfter = await WaitlistEntry.findById(pastWl._id);
+
+    expect(slotAfter.status).toBe('EXPIRED');
+    expect(apptAfter.status).toBe('COMPLETED');
+    expect(wlAfter.status).toBe('EXPIRED');
+    expect(wlAfter.resolvedAt).toBeTruthy();
+  });
 });
