@@ -72,12 +72,21 @@ describe('Stage 8: Unit Utilities, Error Handling & Full E2E Recovery Workflow',
 
     const local = utcToClinicLocal(utc, 'Asia/Kolkata');
     expect(local).toEqual({ date: '2030-06-15', hhmm: '10:30' });
+
+    // Invalid timezone safely falls back to UTC without throwing RangeError
+    const fallbackUtc = clinicLocalToUtc('2030-06-15', '10:30', 'Invalid/Timezone');
+    expect(fallbackUtc.toISOString()).toBe('2030-06-15T10:30:00.000Z');
+    expect(utcToClinicLocal(fallbackUtc, 'Invalid/Timezone')).toEqual({
+      date: '2030-06-15',
+      hhmm: '10:30',
+    });
   });
 
-  it('handles health check, 404 unknown routes, and invalid ID validation cleanly', async () => {
+  it('handles health check, rate-limit headers, 404 unknown routes, and invalid ID validation cleanly', async () => {
     const health = await request(app).get('/api/v1/health');
     expect(health.status).toBe(200);
     expect(health.body.data.status).toBe('ok');
+    expect(health.headers['ratelimit-limit']).toBeDefined();
 
     const notFound = await request(app).get('/api/v1/does-not-exist');
     expect(notFound.status).toBe(404);
