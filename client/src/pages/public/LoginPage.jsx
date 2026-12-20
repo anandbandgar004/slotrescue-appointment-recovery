@@ -92,6 +92,34 @@ export default function LoginPage() {
               Create an account
             </Link>
           </p>
+
+          <div className="mt-6 pt-5 border-t border-slate-100">
+            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-2.5 text-center">
+              Demo Credentials (Seeded)
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('maya.patel@slotrescue.demo');
+                  setPassword('PatientPass123!');
+                }}
+                className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 transition"
+              >
+                Fill Patient Demo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('admin@slotrescue.demo');
+                  setPassword('AdminPass123!');
+                }}
+                className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 transition"
+              >
+                Fill Admin Demo
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
