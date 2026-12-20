@@ -35,3 +35,25 @@ export const protect = asyncHandler(async (req, _res, next) => {
   req.user = user;
   next();
 });
+
+export const optionalProtect = asyncHandler(async (req, _res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next();
+  }
+
+  const token = authHeader.split(' ')[1];
+  if (!token) return next();
+
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET);
+    const user = await User.findById(decoded.sub);
+    if (user && user.isActive) {
+      req.user = user;
+    }
+  } catch {
+    // Ignore invalid optional tokens on public endpoints
+  }
+
+  return next();
+});

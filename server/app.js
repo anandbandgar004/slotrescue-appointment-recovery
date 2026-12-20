@@ -6,6 +6,9 @@ import env from './config/env.js';
 import { corsOptions } from './config/cors.js';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
+import serviceRoutes from './routes/serviceRoutes.js';
+import slotRoutes from './routes/slotRoutes.js';
+import appointmentRoutes from './routes/appointmentRoutes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -22,6 +25,9 @@ if (env.NODE_ENV === 'development') {
 // API v1 routes
 app.use('/api/v1/health', healthRoutes);
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/services', serviceRoutes);
+app.use('/api/v1/slots', slotRoutes);
+app.use('/api/v1/appointments', appointmentRoutes);
 
 // 404 & centralized error handler
 app.use(notFoundHandler);
