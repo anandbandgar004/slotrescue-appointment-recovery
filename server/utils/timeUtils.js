@@ -1,11 +1,21 @@
 import env from '../config/env.js';
 
+const resolveSafeTimeZone = (timeZone) => {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone });
+    return timeZone;
+  } catch {
+    return 'UTC';
+  }
+};
+
 /**
  * Compute timezone offset in milliseconds for a given UTC Date in an IANA timezone.
  */
 const getTimezoneOffsetMs = (utcDate, timeZone) => {
+  const safeTz = resolveSafeTimeZone(timeZone);
   const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone,
+    timeZone: safeTz,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -50,8 +60,9 @@ export const clinicLocalToUtc = (dateStr, hhmmStr, timeZone = env.CLINIC_TIMEZON
  * Format a UTC Date into clinic-local YYYY-MM-DD and HH:mm strings.
  */
 export const utcToClinicLocal = (utcDate, timeZone = env.CLINIC_TIMEZONE) => {
+  const safeTz = resolveSafeTimeZone(timeZone);
   const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
+    timeZone: safeTz,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

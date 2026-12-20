@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import { rateLimit } from 'express-rate-limit';
 import env from './config/env.js';
 import { corsOptions } from './config/cors.js';
 import healthRoutes from './routes/healthRoutes.js';
@@ -25,6 +26,19 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 if (env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: env.NODE_ENV === 'test' ? 5000 : 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many requests. Please slow down and try again later.',
+  },
+});
+
+app.use('/api/v1', apiLimiter);
 
 // API v1 routes
 app.use('/api/v1/health', healthRoutes);
