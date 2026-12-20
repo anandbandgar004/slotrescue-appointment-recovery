@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import env from '../config/env.js';
 import {
   Appointment,
   AppointmentSlot,
@@ -7,6 +8,7 @@ import {
   ActivityLog,
 } from '../models/index.js';
 import AppError from '../utils/AppError.js';
+import { offerNextCandidate } from './recoveryService.js';
 
 export const bookAppointment = async (slotId, patientId) => {
   const session = await mongoose.startSession();
@@ -215,13 +217,16 @@ export const cancelAppointment = async (appointmentId, actor, reason = '') => {
         throw new AppError('Past or already-started appointments cannot be cancelled.', 400);
       }
 
+      const leadMs = env.MIN_RECOVERY_LEAD_MINUTES * 60 * 1000;
+      const canAttemptRecovery = slot.startTime.getTime() - now.getTime() > leadMs;
+
       appointment.status = 'CANCELLED';
       appointment.cancelledAt = now;
       appointment.cancellationReason = reason;
-      appointment.recoveryAttempted = false; // Recovery engine wired in Stage 5
+      appointment.recoveryAttempted = canAttemptRecovery;
       await appointment.save({ session });
 
-      slot.status = 'AVAILABLE';
+      slot.status = canAttemptRecovery ? 'RECOVERING' : 'AVAILABLE';
       slot.isRecovered = false;
       await slot.save({ session });
 
@@ -245,11 +250,15 @@ export const cancelAppointment = async (appointmentId, actor, reason = '') => {
             action: 'APPOINTMENT_CANCELLED',
             entityType: 'Appointment',
             entityId: appointment._id,
-            details: { slotId: slot._id, reason },
+            details: { slotId: slot._id, reason, recoveryAttempted: canAttemptRecovery },
           },
         ],
         { session }
       );
+
+      if (canAttemptRecovery) {
+        await offerNextCandidate(slot._id, appointment._id, session, actor._id);
+      }
 
       updatedAppointment = appointment;
     });

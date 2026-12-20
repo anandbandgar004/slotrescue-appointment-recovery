@@ -8,22 +8,10 @@ import {
 } from '../models/index.js';
 import AppError from '../utils/AppError.js';
 import { utcToClinicLocal } from '../utils/timeUtils.js';
+import { isSlotMatchingWaitlist } from '../utils/matchingUtils.js';
+import { offerNextCandidate } from './recoveryService.js';
 
-/**
- * Full-fit matching semantics:
- * Slot date must be in entry.preferredDates and [slotStart, slotEnd] must fit
- * completely inside [preferredTimeStart, preferredTimeEnd].
- */
-export const isSlotMatchingWaitlist = (slot, entry) => {
-  if (!slot || !entry) return false;
-  if (slot.serviceId.toString() !== entry.serviceId.toString()) return false;
-  if (!entry.preferredDates.includes(slot.date)) return false;
-
-  return (
-    slot.startTimeHHmm >= entry.preferredTimeStart &&
-    slot.endTimeHHmm <= entry.preferredTimeEnd
-  );
-};
+export { isSlotMatchingWaitlist };
 
 export const joinWaitlist = async (
   { serviceId, preferredDates, preferredTimeStart, preferredTimeEnd, notes = '' },
@@ -219,11 +207,27 @@ export const cancelWaitlistEntry = async (entryId, patientId) => {
       await entry.save({ session });
 
       if (wasOffered) {
-        await RecoveryOffer.updateMany(
-          { waitlistEntryId: entry._id, status: 'PENDING' },
-          { $set: { status: 'CANCELLED', respondedAt: now } },
-          { session }
-        );
+        const pendingOffers = await RecoveryOffer.find({
+          waitlistEntryId: entry._id,
+          status: 'PENDING',
+        }).session(session);
+
+        if (pendingOffers.length > 0) {
+          await RecoveryOffer.updateMany(
+            { _id: { $in: pendingOffers.map((o) => o._id) }, status: 'PENDING' },
+            { $set: { status: 'CANCELLED', respondedAt: now } },
+            { session }
+          );
+
+          for (const offer of pendingOffers) {
+            await offerNextCandidate(
+              offer.slotId,
+              offer.cancelledAppointmentId,
+              session,
+              patientId
+            );
+          }
+        }
       }
 
       await ActivityLog.create(

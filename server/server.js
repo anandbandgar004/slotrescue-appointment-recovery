@@ -1,10 +1,16 @@
 import app from './app.js';
 import env from './config/env.js';
 import { connectDB } from './config/db.js';
+import { startLifecycleJob } from './jobs/lifecycleJob.js';
 
 const startServer = async () => {
   try {
     await connectDB();
+
+    let lifecycleTask = null;
+    if (env.MONGO_URI) {
+      lifecycleTask = startLifecycleJob();
+    }
 
     const server = app.listen(env.PORT, () => {
       console.log(`[Server] SlotRescue API running in ${env.NODE_ENV} mode on port ${env.PORT}`);
@@ -12,6 +18,9 @@ const startServer = async () => {
 
     const shutdown = (signal) => {
       console.log(`[Server] ${signal} received. Shutting down gracefully...`);
+      if (lifecycleTask) {
+        lifecycleTask.stop();
+      }
       server.close(() => {
         console.log('[Server] HTTP server closed.');
         process.exit(0);
