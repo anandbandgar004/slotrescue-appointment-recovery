@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import env from './config/env.js';
 import { corsOptions } from './config/cors.js';
 import healthRoutes from './routes/healthRoutes.js';
+import authRoutes from './routes/authRoutes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -20,6 +21,7 @@ if (env.NODE_ENV === 'development') {
 
 // API v1 routes
 app.use('/api/v1/health', healthRoutes);
+app.use('/api/v1/auth', authRoutes);
 
 // 404 & centralized error handler
 app.use(notFoundHandler);

@@ -14,6 +14,8 @@ const env = {
   PORT: parseInt(process.env.PORT || '5000', 10),
   MONGO_URI: process.env.MONGO_URI || '',
   CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
+  JWT_SECRET: process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'dev_only_slotrescue_jwt_secret'),
+  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   CLINIC_TIMEZONE: process.env.CLINIC_TIMEZONE || 'UTC',
   RECOVERY_OFFER_TTL_MINUTES: parseInt(process.env.RECOVERY_OFFER_TTL_MINUTES || '15', 10),
   MIN_RECOVERY_LEAD_MINUTES: parseInt(process.env.MIN_RECOVERY_LEAD_MINUTES || '15', 10),
@@ -21,6 +23,10 @@ const env = {
 
 if (!env.MONGO_URI && env.NODE_ENV === 'production') {
   throw new Error('MONGO_URI environment variable is required in production.');
+}
+
+if (!env.JWT_SECRET && env.NODE_ENV === 'production') {
+  throw new Error('JWT_SECRET environment variable is required in production.');
 }
 
 export default env;
