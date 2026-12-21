@@ -188,27 +188,27 @@ Full details are recorded in [docs/CODE0_USAGE.md](docs/CODE0_USAGE.md).
 Below are screenshots of the SlotRescue application UI:
 
 ### 1. Landing Page
-![Landing Page](docs\screenshots\landing_page.png)
+![Landing Page](docs/screenshots/landing_page.png)
 The clean healthcare SaaS landing page featuring the value proposition, available clinic services grid, and role-based call-to-action buttons (Register / Sign In). The deep navy navigation with teal accents is prominent.
 
 ### 2. Patient Dashboard - Recovery Offers
-![Patient Recovery Offers](docs\screenshots\recovery_page.png)
+![Patient Recovery Offers](docs/screenshots/recovery_page.png)
 Patient dashboard showing active recovery offers with service names, slot dates/times, live countdown timers (`MM:SS`), and Accept/Decline action buttons. Empty state when no offers are available.
 
 ### 3. Patient Dashboard - Waiting List
-![Patient Waiting List](docs\screenshots\waitinglist.png)
+![Patient Waiting List](docs/screenshots/waitinglist.png)
 Patient waiting list management page where users can join waiting lists with preferred dates and time windows (`HH:mm` format), view active entries, and manage preferences.
 
 ### 4. Admin Dashboard - Recovery Monitor
-![Admin Recovery Monitor](docs\screenshots\recovery_monitor.png)
+![Admin Recovery Monitor](docs/screenshots/recovery_monitor.png)
 Admin recovery monitor displaying a table of all recovery offers filtered by status (Pending, Accepted, Declined, Expired), showing patient names, services, slots, expiry times, and action tracking.
 
 ### 5. Admin Dashboard - Analytics
-![Admin Analytics](docs\screenshots\analytics.png)
+![Admin Analytics](docs/screenshots/analytics.png)
 Analytics dashboard with recovery rate charts, KPI cards showing total cancelled, recovered, recovery rate percentage, and activity audit logs.
 
 ### 6. Admin Services Management
-![Admin Services](docs\screenshots\slot_manager.png)
+![Admin Services](docs/screenshots/slot_manager.png)
 Administrator services management page showing the CRUD interface for clinic services, with service names, categories, durations, and activate/deactivate controls.
 
 ---
